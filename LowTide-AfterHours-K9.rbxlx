@@ -2030,6 +2030,13 @@ local function interlude(id)
  phase("Dive")
  workspace:SetAttribute("SoloShot","")
 end
+local function commitEnding(p,route,summary)
+ p:SetAttribute("EndingRoute",route)
+ p:SetAttribute("Ending",summary)
+ if p:GetAttribute("SoloRun") and type(route)=="number" and route&gt;=1 and route&lt;=5 then
+  workspace:SetAttribute("SoloOutcome",route)
+ end
+end
 local function transmit(p)
  if Story.eligible(p) then
   local menu="compare"
@@ -2054,9 +2061,7 @@ local function transmit(p)
  if not packet then return false end
  p:SetAttribute("Choice5",packet==2 and "Report" or "Cut")
  local route,summary=Story.soloResult(p)
- p:SetAttribute("EndingRoute",route)
- p:SetAttribute("Ending",summary)
- workspace:SetAttribute("SoloOutcome",route)
+ commitEnding(p,route,summary)
  if route==2 then
   workspace:SetAttribute("Alarm",true)
   interlude("trip")
@@ -2720,8 +2725,7 @@ while true do
  end
  for _,p in ipairs(crew()) do
   local route,summary=Story.resolve(p)
-  p:SetAttribute("EndingRoute",failure and (air&lt;=0 and 6 or 7) or route)
-  p:SetAttribute("Ending",failure or summary)
+  commitEnding(p,failure and (air&lt;=0 and 6 or 7) or route,failure or summary)
   if startNight==1 then archive(p) end
  end
  workspace:SetAttribute("Contact",0)
@@ -6900,6 +6904,15 @@ do
  workspace:GetAttributeChangedSignal("Phase"):Connect(refresh)
  refresh()
 end
+local function endingRoute(title,fallback)
+ if not title then return fallback end
+ local mode=p:GetAttribute("Mode") or "Solo"
+ local titles=p:GetAttribute("SoloRun") and story.soloTitles or story.titlesEnd[mode]
+ for i,endingTitle in ipairs(titles or {}) do
+  if endingTitle==title then return i end
+ end
+ return fallback
+end
 local function coverState()
  local state=workspace:GetAttribute("Phase")
  local report=state=="End"
@@ -6921,6 +6934,7 @@ local function coverState()
  begin.Text=lead and (report and "RETURN TO TITLE" or count&gt;1 and "ASSEMBLE CREW" or "BEGIN SOLO") or "AWAITING CAPTAIN"
  details.Size=UDim2.fromScale(report and .77 or .51,.15)
  local route=p:GetAttribute("EndingRoute") or 0
+ if report then route=endingRoute(title,route) end
  local complete=route&gt;=1 and route&lt;=5
  if report then
   local mode=string.upper(p:GetAttribute("Mode") or "Solo").." MODE"
